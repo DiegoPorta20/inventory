@@ -1,4 +1,5 @@
 import type { Role } from '../../shared/models/models';
+import type { Subscription } from '../subscription/subscription-banner';
 
 export type Palette = Record<string, string>;
 
@@ -19,7 +20,9 @@ export interface ClientConfig {
   role: Role;
   allowedModules: string[];
   permissions: string[];
-  limits?: { maxUsers: number | null };
+  limits?: { maxUsers: number | null; maxProducts?: number | null };
+  /** Only sent to ADMIN users. */
+  subscription?: Subscription;
 }
 
 export interface PublicBranding {

@@ -9,6 +9,7 @@ import type {
 export interface NewStockCount {
   name: string;
   categoryId: number | null;
+  warehouseId: number;
   note: string | null;
   createdBy: number;
 }

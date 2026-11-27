@@ -26,6 +26,8 @@ import { ToastService } from '../../../shared/ui/toast.service';
 import { useQueryFilters } from '../../../shared/util/query-filters';
 import { MovementsApi, type MovementFilters } from '../movements.api';
 import { openRegisterMovement } from '../register-movement.dialog';
+import { openTransferStock } from '../../warehouses/components/transfer-stock.dialog';
+import { WarehouseDirectory } from '../../warehouses/warehouse.directory';
 import { DateRangeFilterComponent } from '../../../shared/ui/date-range-filter.component';
 import { CanDirective } from '../../../core/config/can.directive';
 
@@ -36,6 +38,7 @@ const FILTER_DEFAULTS = {
   productId: 0,
   type: '',
   reason: '',
+  warehouseId: 0,
   from: '',
   to: '',
   referenceType: '',
@@ -73,6 +76,14 @@ const FILTER_DEFAULTS = {
         (click)="exportExcel()"
       >
         <ui-icon name="download" [size]="4" /> {{ exporting() ? 'Exportando…' : 'Exportar Excel' }}
+      </button>
+      <button
+        *appCan="'movements.transfer'"
+        type="button"
+        class="btn btn-secondary"
+        (click)="transfer()"
+      >
+        <ui-icon name="swap" [size]="4" /> Transferir
       </button>
       <button
         *appCan="'movements.create'"
@@ -159,6 +170,24 @@ const FILTER_DEFAULTS = {
             />
           }
         </div>
+
+        @if (warehouses.hasSeveral()) {
+          <div>
+            <label class="label" for="movements-warehouse">Almacén</label>
+            <select
+              id="movements-warehouse"
+              class="input input-pill"
+              (change)="onWarehouse($event)"
+            >
+              <option value="0">Todos</option>
+              @for (w of warehouses.all(); track w.id) {
+                <option [value]="w.id" [selected]="w.id === f().warehouseId">
+                  {{ w.name }}{{ w.isActive ? '' : ' (inactivo)' }}
+                </option>
+              }
+            </select>
+          </div>
+        }
       </div>
 
       @if (referenceChip(); as chip) {
@@ -220,6 +249,9 @@ const FILTER_DEFAULTS = {
                   <th scope="col">Producto</th>
                   <th scope="col">Tipo</th>
                   <th scope="col">Motivo</th>
+                  @if (warehouses.hasSeveral()) {
+                    <th scope="col">Almacén</th>
+                  }
                   <th scope="col" class="num">Cantidad</th>
                   <th *appCan="'products.prices.view'" scope="col" class="num">Precio unit.</th>
                   <th scope="col" class="num">Stock resultante</th>
@@ -245,6 +277,9 @@ const FILTER_DEFAULTS = {
                       <ui-badge [tone]="typeTone[m.type]">{{ typeLabel[m.type] }}</ui-badge>
                     </td>
                     <td class="whitespace-nowrap">{{ reasonLabel[m.reason] }}</td>
+                    @if (warehouses.hasSeveral()) {
+                      <td class="whitespace-nowrap text-slate-600">{{ m.warehouseName ?? '-' }}</td>
+                    }
                     <td
                       class="num font-medium"
                       [class]="m.quantity < 0 ? 'text-rose-600' : 'text-emerald-700'"
@@ -266,7 +301,9 @@ const FILTER_DEFAULTS = {
                       {{ m.note ?? '—' }}
                     </td>
                     <td>
-                      @if (m.referenceType && m.referenceId) {
+                      @if (m.referenceType === 'TRANSFER') {
+                        <span class="text-slate-500">Transferencia</span>
+                      } @else if (m.referenceType && m.referenceId) {
                         <a
                           [routerLink]="referenceLink(m.referenceType, m.referenceId)"
                           class="text-brand-700 hover:underline"
@@ -298,6 +335,7 @@ export class MovementsListPage {
   private readonly dialog = inject(Dialog);
   private readonly toast = inject(ToastService);
 
+  protected readonly warehouses = inject(WarehouseDirectory);
   protected readonly pageSize = PAGE_SIZE;
   protected readonly typeLabel = MOVEMENT_TYPE_LABELS;
   protected readonly typeTone = MOVEMENT_TYPE_TONES;
@@ -316,6 +354,7 @@ export class MovementsListPage {
       productId: v.productId || undefined,
       type: v.type || undefined,
       reason: v.reason || undefined,
+      warehouseId: v.warehouseId || undefined,
       from: v.from || undefined,
       to: v.to || undefined,
       referenceType: v.referenceType || undefined,
@@ -351,6 +390,10 @@ export class MovementsListPage {
     return this.referenceLabel(v.referenceType, v.referenceId);
   });
 
+  constructor() {
+    this.warehouses.refresh();
+  }
+
   protected onType(value: string): void {
     this.filters.patch({ type: value });
   }
@@ -359,7 +402,12 @@ export class MovementsListPage {
     this.filters.patch({ reason: value });
   }
 
+  protected onWarehouse(event: Event): void {
+    this.filters.patch({ warehouseId: Number((event.target as HTMLSelectElement).value) });
+  }
+
   protected referenceLabel(referenceType: string, referenceId: number): string {
+    if (referenceType === 'TRANSFER') return `Transferencia #${referenceId}`;
     return referenceType === 'IMPORT_ORDER'
       ? `Importación #${referenceId}`
       : `Conteo #${referenceId}`;
@@ -373,6 +421,12 @@ export class MovementsListPage {
     const ref = openRegisterMovement(this.dialog);
     const registered = await firstValueFrom(ref.closed, { defaultValue: false });
     if (registered) this.movements.reload();
+  }
+
+  protected async transfer(): Promise<void> {
+    const ref = openTransferStock(this.dialog);
+    const done = await firstValueFrom(ref.closed, { defaultValue: false });
+    if (done) this.movements.reload();
   }
 
   protected async exportExcel(): Promise<void> {

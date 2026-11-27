@@ -30,6 +30,7 @@ import { ErrorStateComponent } from '../../../shared/ui/states.components';
 import { ToastService } from '../../../shared/ui/toast.service';
 import { openRegisterMovement } from '../../movements/register-movement.dialog';
 import { ProductsApi } from '../products.api';
+import { ProductWarehouseStockCard } from '../../warehouses/components/product-warehouse-stock.card';
 import { ClientConfigService } from '../../../core/config/client-config.service';
 import { CanAnyDirective, CanDirective } from '../../../core/config/can.directive';
 
@@ -46,6 +47,7 @@ type Tab = 'movements' | 'imports';
     StockBadgeComponent,
     IconComponent,
     PageHeaderComponent,
+    ProductWarehouseStockCard,
     ErrorStateComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -227,6 +229,10 @@ type Tab = 'movements' | 'imports';
               <dd class="font-medium">{{ unitLabels[p.unit] }}</dd>
             </div>
             <div class="flex justify-between gap-3">
+              <dt class="text-slate-500">Código de barras</dt>
+              <dd class="font-medium tabular-nums">{{ p.barcode ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
               <dt class="text-slate-500">Ubicación</dt>
               <dd class="font-medium">{{ p.location ?? '—' }}</dd>
             </div>
@@ -267,6 +273,8 @@ type Tab = 'movements' | 'imports';
           }
         </section>
       </div>
+
+      <app-product-warehouse-stock-card [product]="p" (transferred)="refresh()" />
 
       <div class="card mt-4">
         <div
@@ -442,7 +450,7 @@ export class ProductDetailPage {
     this.imports.hasValue() ? this.imports.value().items : [],
   );
 
-  private refresh(): void {
+  protected refresh(): void {
     this.product.reload();
     this.movements.reload();
     this.imports.reload();

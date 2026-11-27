@@ -3,6 +3,7 @@ import { UnitOfWork } from '../../../../shared/application/unit-of-work.js';
 import type { Page, PageRequest } from '../../../../shared/application/page.js';
 import { BusinessRuleError, NotFoundError } from '../../../../shared/domain/errors.js';
 import { CategoryRepository } from '../../../categories/application/ports/category.repository.js';
+import { WarehouseRepository } from '../../../warehouses/application/ports/warehouse.repository.js';
 import {
   assertOpen,
   type StockCount,
@@ -29,18 +30,34 @@ export class CreateStockCount {
   constructor(
     private readonly counts: StockCountRepository,
     private readonly categories: CategoryRepository,
+    private readonly warehouses: WarehouseRepository,
   ) {}
 
   async execute(
-    input: { name: string; categoryId?: number | null; note?: string | null },
+    input: {
+      name: string;
+      categoryId?: number | null;
+      warehouseId?: number | null;
+      note?: string | null;
+    },
     userId: number,
   ): Promise<StockCountDetail> {
     if (input.categoryId && !(await this.categories.findById(input.categoryId))) {
       throw new NotFoundError('Category', input.categoryId);
     }
+    const warehouse = input.warehouseId
+      ? await this.warehouses.findById(input.warehouseId)
+      : await this.warehouses.ensureDefault();
+    if (!warehouse) throw new NotFoundError('Warehouse', input.warehouseId ?? undefined);
+    if (!warehouse.isActive) {
+      throw new BusinessRuleError('WAREHOUSE_INACTIVE', 'This warehouse is no longer in use');
+    }
+    await this.warehouses.reconcileAll();
+
     const count = await this.counts.createWithSnapshot({
       name: input.name,
       categoryId: input.categoryId ?? null,
+      warehouseId: warehouse.id,
       note: input.note ?? null,
       createdBy: userId,
     });
@@ -132,6 +149,7 @@ export class CompleteStockCount {
       for (const item of items) {
         const movement = await this.ledger.setTo(item.productId, item.countedQty ?? 0, {
           reason: 'COUNT_ADJUSTMENT',
+          warehouseId: count.warehouseId,
           referenceType: 'STOCK_COUNT',
           referenceId: id,
           note: `${count.name} (system qty at count start: ${item.systemQty})`,

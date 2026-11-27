@@ -27,6 +27,7 @@ export class ClientConfigController {
       allowedModules: access.allowedModules(),
       permissions: access.permissions(),
       limits: access.role === 'ADMIN' ? company.config.limits : undefined,
+      subscription: access.role === 'ADMIN' ? company.subscription : undefined,
     };
   }
 

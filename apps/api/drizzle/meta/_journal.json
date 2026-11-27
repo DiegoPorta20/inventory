@@ -29,6 +29,13 @@
       "when": 1794455636329,
       "tag": "0003_multi_company",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1795790142272,
+      "tag": "0004_high_tombstone",
+      "breakpoints": true
     }
   ]
 }

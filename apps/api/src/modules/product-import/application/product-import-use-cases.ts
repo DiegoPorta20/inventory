@@ -8,6 +8,7 @@ import { CostCenterRepository } from '../../cost-centers/application/ports/cost-
 import { EquipmentModelRepository } from '../../equipment/application/ports/equipment-model.repository.js';
 import { StockLedger } from '../../inventory/application/stock-ledger.js';
 import { ProductRepository } from '../../products/application/ports/product.repository.js';
+import { ProductLimit } from '../../products/application/product-limit.js';
 import { GetPricingSettings } from '../../settings/application/use-cases/pricing-settings-use-cases.js';
 import {
   IMPORT_COLUMNS,
@@ -135,6 +136,7 @@ export class ImportProducts {
     private readonly planner: ProductImportPlanner,
     private readonly products: ProductRepository,
     private readonly ledger: StockLedger,
+    private readonly limit: ProductLimit,
     private readonly uow: UnitOfWork,
   ) {}
 
@@ -152,6 +154,8 @@ export class ImportProducts {
       if (plan.rows.length === 0) {
         throw new BusinessRuleError('PRODUCT_IMPORT_EMPTY', 'The file has no product rows');
       }
+
+      await this.limit.assertCanAdd(plan.rows.filter((row) => row.create).length);
 
       const result: ProductImportResult = { created: 0, updated: 0, initialStockMovements: 0 };
       for (const row of plan.rows) {

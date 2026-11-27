@@ -14,7 +14,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       return auth.refresh().pipe(
         switchMap(() => next(request)),
         catchError(() => {
-          auth.expireSession();
+          auth.expireSession(error);
           return throwError(() => error);
         }),
       );

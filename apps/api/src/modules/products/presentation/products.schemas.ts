@@ -28,10 +28,25 @@ export const listProductsSchema = z.object({
   ...pageQueryShape,
 });
 
+export const lookupProductSchema = z.object({ code: z.string().trim().min(1).max(64) });
+export type LookupProductQuery = z.infer<typeof lookupProductSchema>;
+
 export const exportProductsSchema = listProductsSchema.omit({ page: true, pageSize: true });
+
+const barcode = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+  z
+    .string()
+    .trim()
+    .max(64)
+    .regex(/^[\x21-\x7E]+$/, 'Barcode cannot contain spaces or special characters')
+    .nullable()
+    .optional(),
+);
 
 const productShape = {
   code: z.string().trim().min(1).max(60).optional(),
+  barcode,
   name: z.string().trim().min(1).max(255),
   description: optionalText(4000),
   specification: optionalText(500),

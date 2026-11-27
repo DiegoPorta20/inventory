@@ -12,7 +12,7 @@ import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { apiError, errorMessage, fieldErrors } from '../../../core/http/api-utils';
+import { errorMessage } from '../../../core/http/api-utils';
 import { PricingService } from '../../../core/pricing/pricing.service';
 import { UNIT_LABELS } from '../../../shared/models/labels';
 import type {
@@ -28,6 +28,12 @@ import { ErrorStateComponent } from '../../../shared/ui/states.components';
 import { ToastService } from '../../../shared/ui/toast.service';
 import { buildCategoryOptions } from '../category-options';
 import { ProductsApi, type ProductInput } from '../products.api';
+import {
+  BARCODE_HINT,
+  BARCODE_MAX_LENGTH,
+  BARCODE_PATTERN,
+  productFieldErrors,
+} from '../product-form-errors';
 import { CanDirective } from '../../../core/config/can.directive';
 import { ClientConfigService } from '../../../core/config/client-config.service';
 
@@ -127,6 +133,22 @@ const UNITS: UnitOfMeasure[] = ['UNIT', 'PCS', 'SET'];
             </ui-field>
             <ui-field label="Ubicación" for="location" [error]="errors()['location']">
               <input id="location" class="input" formControlName="location" maxlength="60" />
+            </ui-field>
+            <ui-field
+              label="Código de barras"
+              for="barcode"
+              [hint]="barcodeHint"
+              [error]="barcodeError()"
+            >
+              <input
+                id="barcode"
+                class="input"
+                formControlName="barcode"
+                maxlength="64"
+                autocomplete="off"
+                inputmode="text"
+                (keydown.enter)="$event.preventDefault()"
+              />
             </ui-field>
             <ui-field
               class="md:col-span-2"
@@ -380,6 +402,7 @@ export class ProductFormPage {
 
   protected readonly units = UNITS;
   protected readonly unitLabels = UNIT_LABELS;
+  protected readonly barcodeHint = BARCODE_HINT;
 
   protected readonly isEdit = computed(() => this.id() !== undefined);
   protected readonly pending = signal(false);
@@ -423,6 +446,7 @@ export class ProductFormPage {
 
   protected readonly form = this.fb.group({
     code: [''],
+    barcode: ['', [Validators.maxLength(BARCODE_MAX_LENGTH), Validators.pattern(BARCODE_PATTERN)]],
     name: ['', [Validators.required, Validators.maxLength(255)]],
     description: [''],
     specification: [''],
@@ -490,6 +514,7 @@ export class ProductFormPage {
   private patchForm(product: ProductDetail): void {
     this.form.patchValue({
       code: product.code,
+      barcode: product.barcode ?? '',
       name: product.name,
       description: product.description ?? '',
       specification: product.specification ?? '',
@@ -550,6 +575,17 @@ export class ProductFormPage {
     this.form.controls.wholesalePricePen.setValue(base);
   }
 
+  protected barcodeError(): string | null {
+    const server = this.errors()['barcode'];
+    if (server) return server;
+    const control = this.form.controls.barcode;
+    if (!control.touched) return null;
+    if (control.hasError('pattern')) {
+      return 'El código de barras no puede tener espacios ni caracteres especiales.';
+    }
+    return control.hasError('maxlength') ? 'Máximo 64 caracteres.' : null;
+  }
+
   protected isEquipmentSelected(id: number): boolean {
     return this.selectedEquipment().has(id);
   }
@@ -577,6 +613,7 @@ export class ProductFormPage {
 
     const code = value.code.trim();
     const payload: ProductInput = {
+      barcode: value.barcode.trim() || null,
       name: value.name.trim(),
       description: value.description.trim() || null,
       specification: value.specification.trim() || null,
@@ -613,14 +650,7 @@ export class ProductFormPage {
       },
       error: (error: unknown) => {
         this.pending.set(false);
-        this.errors.set(fieldErrors(error));
-        const body = apiError(error);
-        if (body?.code === 'CONFLICT') {
-          this.errors.update((current) => ({
-            ...current,
-            code: 'Ya existe un producto con este código.',
-          }));
-        }
+        this.errors.set(productFieldErrors(error));
         this.serverError.set(errorMessage(error));
       },
     });

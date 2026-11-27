@@ -16,7 +16,8 @@ export const MODULE_PERMISSIONS = {
   ],
   categories: ['categories.view', 'categories.manage'],
   'cost-centers': ['cost-centers.view', 'cost-centers.manage'],
-  movements: ['movements.view', 'movements.create'],
+  movements: ['movements.view', 'movements.create', 'movements.transfer'],
+  warehouses: ['warehouses.view', 'warehouses.manage'],
   counts: ['counts.view', 'counts.create', 'counts.record', 'counts.complete'],
   reorder: ['reorder.view'],
   imports: [
@@ -31,7 +32,7 @@ export const MODULE_PERMISSIONS = {
 } as const;
 
 /** Modules only administrators can use; they carry no grantable permissions. */
-export const ADMIN_ONLY_MODULES = ['users', 'settings'] as const;
+export const ADMIN_ONLY_MODULES = ['users', 'audit', 'settings'] as const;
 
 type Grouped = typeof MODULE_PERMISSIONS;
 export type PermissionCode = Grouped[keyof Grouped][number];

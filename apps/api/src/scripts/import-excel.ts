@@ -14,7 +14,7 @@ import {
 import { readInventorySheet } from './excel/inventory-sheet.reader.js';
 import { planImport, type ImportPlan } from './excel/plan-import.js';
 import { openScriptContext } from './script-context.js';
-import { ensureEquipment, ensureTaxonomy } from './seed-data.js';
+import { ensureEquipment, ensureTaxonomy, syncWarehouses } from './seed-data.js';
 
 const CHUNK = 200;
 const DEFAULT_SNAPSHOT = '2026-09-30';
@@ -234,6 +234,7 @@ if (options.dryRun) {
   try {
     console.log(`Importing into company: ${company.id}`);
     await db.transaction((tx) => applyPlan(tx as unknown as Database, company.id, plan, options));
+    await syncWarehouses(db, company.id);
     console.log('Import completed');
   } finally {
     await close();

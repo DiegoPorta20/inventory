@@ -28,6 +28,7 @@ import {
   ExportPriceList,
   ExportProducts,
   GetProduct,
+  LookupProduct,
   SearchProducts,
 } from '../application/use-cases/query-products.js';
 import { UpdateProduct } from '../application/use-cases/update-product.js';
@@ -42,6 +43,8 @@ import {
   type ExportProductsQuery,
   type ListProductsQuery,
   type UpdateProductBody,
+  lookupProductSchema,
+  type LookupProductQuery,
 } from './products.schemas.js';
 
 @Controller('products')
@@ -49,6 +52,7 @@ export class ProductsController {
   constructor(
     private readonly searchProducts: SearchProducts,
     private readonly getProduct: GetProduct,
+    private readonly lookupProduct: LookupProduct,
     private readonly createProduct: CreateProduct,
     private readonly updateProduct: UpdateProduct,
     private readonly deleteProduct: DeleteProduct,
@@ -93,6 +97,20 @@ export class ProductsController {
   @RequirePermission('products.update')
   bulkUpdate(@Body(new ZodValidationPipe(bulkUpdateProductsSchema)) body: BulkUpdateProductsBody) {
     return this.bulkUpdateProducts.execute(body.ids, body.changes);
+  }
+
+  /** Resolves a scanned barcode (or a typed code) to one product. Declared before :id. */
+  @Get('lookup')
+  @RequireAnyPermission(
+    'products.view',
+    'movements.view',
+    'movements.create',
+    'movements.transfer',
+    'counts.record',
+    'imports.receive',
+  )
+  lookup(@Query(new ZodValidationPipe(lookupProductSchema)) query: LookupProductQuery) {
+    return this.lookupProduct.execute(query.code);
   }
 
   @Get(':id')

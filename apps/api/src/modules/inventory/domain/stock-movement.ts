@@ -13,6 +13,8 @@ export const MOVEMENT_REASONS = [
   'INTERNAL_USE',
   'COUNT_ADJUSTMENT',
   'CORRECTION',
+  'TRANSFER_IN',
+  'TRANSFER_OUT',
   'OTHER',
 ] as const;
 export type MovementReason = (typeof MOVEMENT_REASONS)[number];
@@ -23,7 +25,7 @@ export const MANUAL_REASONS_BY_TYPE: Record<MovementType, readonly MovementReaso
   ADJUSTMENT: ['CORRECTION'],
 };
 
-export type ReferenceType = 'IMPORT_ORDER' | 'STOCK_COUNT';
+export type ReferenceType = 'IMPORT_ORDER' | 'STOCK_COUNT' | 'TRANSFER';
 
 export interface StockMovement {
   id: number;
@@ -31,7 +33,10 @@ export interface StockMovement {
   type: MovementType;
   reason: MovementReason;
   quantity: number;
+  /** Total stock of the product after the movement, across all warehouses. */
   stockAfter: number;
+  warehouseId: number | null;
+  clientRequestId: string | null;
   unitPricePen: number | null;
   counterparty: string | null;
   referenceType: ReferenceType | null;
@@ -47,6 +52,14 @@ export interface StockMovementView extends StockMovement {
   productName: string;
   unit: string;
   userName: string | null;
+  warehouseName: string | null;
+}
+
+/** A client retried a write the server already registered. */
+export class DuplicateClientRequestError extends BusinessRuleError {
+  constructor() {
+    super('DUPLICATE_REQUEST', 'This request was already registered');
+  }
 }
 
 export function assertManualReason(type: MovementType, reason: MovementReason): void {

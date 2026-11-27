@@ -11,6 +11,7 @@ const APP_PATHS = new Set([
   'categories',
   'cost-centers',
   'movements',
+  'warehouses',
   'counts',
   'reorder',
   'imports',
@@ -19,6 +20,7 @@ const APP_PATHS = new Set([
   'users',
   'settings',
   'account',
+  'audit',
 ]);
 
 /** Matches /:company and /:company/login. */
@@ -81,6 +83,12 @@ export const routes: Routes = [
           import('./features/movements/movements.routes').then((m) => m.MOVEMENTS_ROUTES),
       },
       {
+        path: 'warehouses',
+        canActivate: [moduleGuard('warehouses')],
+        loadChildren: () =>
+          import('./features/warehouses/warehouses.routes').then((m) => m.WAREHOUSES_ROUTES),
+      },
+      {
         path: 'counts',
         canActivate: [moduleGuard('counts')],
         loadChildren: () => import('./features/counts/counts.routes').then((m) => m.COUNTS_ROUTES),
@@ -119,6 +127,11 @@ export const routes: Routes = [
         canActivate: [moduleGuard('settings')],
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
+      },
+      {
+        path: 'audit',
+        canActivate: [moduleGuard('audit')],
+        loadChildren: () => import('./features/audit/audit.routes').then((m) => m.AUDIT_ROUTES),
       },
       {
         path: 'account',

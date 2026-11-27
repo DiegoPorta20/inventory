@@ -21,6 +21,15 @@ const envSchema = z.object({
   COOKIE_SECURE: z.stringbool().default(false),
   RUN_MIGRATIONS: z.stringbool().default(false),
   WEB_DIST_DIR: z.string().optional(),
+  /** Number of reverse proxies in front of the API (1 behind Caddy/nginx); needed for real client IPs. */
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** "json" writes one JSON object per line (for log collectors); "text" is human readable. */
+  LOG_FORMAT: z.enum(['json', 'text']).optional(),
+  /** Errors are sent to Sentry only when this is set. */
+  SENTRY_DSN: z.string().url().optional(),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  /** Serves OpenAPI docs at /api/docs. Off in production unless enabled. */
+  ENABLE_API_DOCS: z.stringbool().optional(),
   SEED_ADMIN_EMAIL: z.string().email().default('admin@inventory.local'),
   SEED_ADMIN_PASSWORD: z.string().min(8).default('ChangeMe123!'),
   SEED_ADMIN_NAME: z.string().min(1).default('Administrator'),

@@ -13,6 +13,7 @@ import {
   users,
 } from '../shared/infrastructure/database/schema.js';
 import { openScriptContext } from './script-context.js';
+import { syncWarehouses } from './seed-data.js';
 
 /**
  * Fills a development database with plausible random data (prices, costs, minimum stock,
@@ -552,6 +553,7 @@ try {
     console.log(`Stock movements created: ${movements}`);
     console.log(`Physical count items: ${countItems}`);
   });
+  await syncWarehouses(db, company.id);
   console.log(`Demo data created for company: ${company.id}`);
 } finally {
   await close();

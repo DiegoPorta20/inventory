@@ -44,10 +44,11 @@ const STOCK_STATUSES: StockStatusFilter[] = ['OUT', 'LOW', 'OK', 'UNCONFIGURED']
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div class="md:col-span-2 xl:col-span-2">
           <ui-search-input
-            placeholder="Buscar por código o descripción…"
+            placeholder="Buscar por código, código de barras o descripción…"
             label="Buscar productos"
             [value]="values().search"
             (search)="patch({ search: $event })"
+            (submitted)="scan.emit($event)"
           />
         </div>
 
@@ -207,6 +208,8 @@ export class ProductFiltersComponent {
 
   readonly filterChange = output<Partial<ProductFilterValues>>();
   readonly clear = output<void>();
+  /** Enter pressed in the search box with this text (a scanner reading a barcode). */
+  readonly scan = output<string>();
 
   protected readonly units = UNITS;
   protected readonly stockStatuses = STOCK_STATUSES;

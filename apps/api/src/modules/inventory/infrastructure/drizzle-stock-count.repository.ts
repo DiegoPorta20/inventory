@@ -18,9 +18,11 @@ import { BusinessRuleError, NotFoundError } from '../../../shared/domain/errors.
 import { DatabaseService } from '../../../shared/infrastructure/database/database.service.js';
 import {
   categories,
+  productStock,
   products,
   stockCountItems,
   stockCounts,
+  warehouses,
 } from '../../../shared/infrastructure/database/schema.js';
 import { TenantContext } from '../../../shared/infrastructure/tenant/tenant-context.js';
 import {
@@ -82,8 +84,18 @@ export class DrizzleStockCountRepository extends StockCountRepository {
         );
       }
       const snapshot = await this.database.db
-        .select({ id: products.id, stock: products.stock })
+        .select({
+          id: products.id,
+          stock: sql<number>`COALESCE(${productStock.quantity}, 0)`.mapWith(Number),
+        })
         .from(products)
+        .leftJoin(
+          productStock,
+          and(
+            eq(productStock.productId, products.id),
+            eq(productStock.warehouseId, input.warehouseId),
+          ),
+        )
         .where(and(...scope));
       if (snapshot.length === 0) {
         throw new BusinessRuleError(
@@ -96,6 +108,7 @@ export class DrizzleStockCountRepository extends StockCountRepository {
         companyId: this.tenant.companyId,
         name: input.name,
         categoryId: input.categoryId,
+        warehouseId: input.warehouseId,
         note: input.note,
         createdBy: input.createdBy,
       });
@@ -239,9 +252,14 @@ export class DrizzleStockCountRepository extends StockCountRepository {
 
   private countQuery() {
     return this.database.db
-      .select({ count: stockCounts, categoryName: categories.name })
+      .select({
+        count: stockCounts,
+        categoryName: categories.name,
+        warehouseName: warehouses.name,
+      })
       .from(stockCounts)
       .leftJoin(categories, eq(categories.id, stockCounts.categoryId))
+      .leftJoin(warehouses, eq(warehouses.id, stockCounts.warehouseId))
       .$dynamic();
   }
 
@@ -263,11 +281,13 @@ export class DrizzleStockCountRepository extends StockCountRepository {
   private toCount(row: {
     count: typeof stockCounts.$inferSelect;
     categoryName: string | null;
+    warehouseName: string | null;
   }): StockCount {
     return {
       ...row.count,
       status: row.count.status as StockCountStatus,
       categoryName: row.categoryName,
+      warehouseName: row.warehouseName,
     };
   }
 

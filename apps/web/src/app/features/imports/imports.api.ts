@@ -45,6 +45,7 @@ export interface ReceiveLine {
 
 export interface ReceiveInput {
   receivedAt?: string;
+  warehouseId?: number;
   lines?: ReceiveLine[];
 }
 

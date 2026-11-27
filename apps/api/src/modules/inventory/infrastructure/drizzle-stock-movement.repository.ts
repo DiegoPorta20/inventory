@@ -4,19 +4,26 @@ import { offsetOf, toPage, type Page, type PageRequest } from '../../../shared/a
 import { NotFoundError } from '../../../shared/domain/errors.js';
 import { startOfBusinessDay, startOfNextBusinessDay } from '../../../shared/domain/time.js';
 import { DatabaseService } from '../../../shared/infrastructure/database/database.service.js';
-import { products, stockMovements, users } from '../../../shared/infrastructure/database/schema.js';
+import {
+  products,
+  stockMovements,
+  users,
+  warehouses,
+} from '../../../shared/infrastructure/database/schema.js';
+import { isDuplicateEntry } from '../../../shared/infrastructure/database/mysql-errors.js';
 import { TenantContext } from '../../../shared/infrastructure/tenant/tenant-context.js';
 import {
   StockMovementRepository,
   type MovementFilters,
   type NewStockMovement,
 } from '../application/ports/stock-movement.repository.js';
-import type {
-  MovementReason,
-  MovementType,
-  ReferenceType,
-  StockMovement,
-  StockMovementView,
+import {
+  DuplicateClientRequestError,
+  type MovementReason,
+  type MovementType,
+  type ReferenceType,
+  type StockMovement,
+  type StockMovementView,
 } from '../domain/stock-movement.js';
 
 type MovementRow = typeof stockMovements.$inferSelect;
@@ -40,35 +47,49 @@ export class DrizzleStockMovementRepository extends StockMovementRepository {
   }
 
   async create(movement: NewStockMovement): Promise<StockMovement> {
-    const [result] = await this.database.db.insert(stockMovements).values({
-      companyId: this.tenant.companyId,
-      productId: movement.productId,
-      type: movement.type,
-      reason: movement.reason,
-      quantity: movement.quantity,
-      stockAfter: movement.stockAfter,
-      unitPricePen: movement.unitPricePen ?? null,
-      counterparty: movement.counterparty ?? null,
-      referenceType: movement.referenceType ?? null,
-      referenceId: movement.referenceId ?? null,
-      note: movement.note ?? null,
-      userId: movement.userId ?? null,
-      occurredAt: movement.occurredAt ?? new Date(),
-    });
+    let insertId: number;
+    try {
+      const [result] = await this.database.db.insert(stockMovements).values({
+        companyId: this.tenant.companyId,
+        productId: movement.productId,
+        type: movement.type,
+        reason: movement.reason,
+        quantity: movement.quantity,
+        stockAfter: movement.stockAfter,
+        warehouseId: movement.warehouseId,
+        clientRequestId: movement.clientRequestId ?? null,
+        unitPricePen: movement.unitPricePen ?? null,
+        counterparty: movement.counterparty ?? null,
+        referenceType: movement.referenceType ?? null,
+        referenceId: movement.referenceId ?? null,
+        note: movement.note ?? null,
+        userId: movement.userId ?? null,
+        occurredAt: movement.occurredAt ?? new Date(),
+      });
+      insertId = result.insertId;
+    } catch (error) {
+      if (movement.clientRequestId && isDuplicateEntry(error)) {
+        throw new DuplicateClientRequestError();
+      }
+      throw error;
+    }
+    const created = await this.findOwned(eq(stockMovements.id, insertId));
+    if (!created) throw new NotFoundError('Stock movement', insertId);
+    return created;
+  }
+
+  findByClientRequestId(clientRequestId: string): Promise<StockMovement | null> {
+    return this.findOwned(eq(stockMovements.clientRequestId, clientRequestId));
+  }
+
+  private async findOwned(condition: SQL): Promise<StockMovement | null> {
     const [row] = await this.database.db
       .select()
       .from(stockMovements)
-      .where(
-        and(
-          eq(stockMovements.id, result.insertId),
-          eq(stockMovements.companyId, this.tenant.companyId),
-        ),
-      )
+      .where(and(condition, eq(stockMovements.companyId, this.tenant.companyId)))
       .limit(1);
-    if (!row) throw new NotFoundError('Stock movement', result.insertId);
-    return toMovement(row);
+    return row ? toMovement(row) : null;
   }
-
   async search(filters: MovementFilters, page: PageRequest): Promise<Page<StockMovementView>> {
     const where = and(...this.conditions(filters));
     const rows = await this.viewQuery(where).limit(page.pageSize).offset(offsetOf(page));
@@ -97,10 +118,12 @@ export class DrizzleStockMovementRepository extends StockMovementRepository {
         productName: products.name,
         unit: products.unit,
         userName: users.name,
+        warehouseName: warehouses.name,
       })
       .from(stockMovements)
       .innerJoin(products, eq(products.id, stockMovements.productId))
       .leftJoin(users, eq(users.id, stockMovements.userId))
+      .leftJoin(warehouses, eq(warehouses.id, stockMovements.warehouseId))
       .where(where)
       .orderBy(desc(stockMovements.occurredAt), desc(stockMovements.id))
       .$dynamic();
@@ -112,6 +135,7 @@ export class DrizzleStockMovementRepository extends StockMovementRepository {
     productName: string;
     unit: string;
     userName: string | null;
+    warehouseName: string | null;
   }): StockMovementView {
     return {
       ...toMovement(row.movement),
@@ -119,6 +143,7 @@ export class DrizzleStockMovementRepository extends StockMovementRepository {
       productName: row.productName,
       unit: row.unit,
       userName: row.userName,
+      warehouseName: row.warehouseName,
     };
   }
 
@@ -128,6 +153,8 @@ export class DrizzleStockMovementRepository extends StockMovementRepository {
     if (filters.type) conditions.push(eq(stockMovements.type, filters.type));
     if (filters.reason) conditions.push(eq(stockMovements.reason, filters.reason));
     if (filters.userId) conditions.push(eq(stockMovements.userId, filters.userId));
+    if (filters.warehouseId)
+      conditions.push(eq(stockMovements.warehouseId, filters.warehouseId));
     if (filters.referenceType)
       conditions.push(eq(stockMovements.referenceType, filters.referenceType));
     if (filters.referenceId) conditions.push(eq(stockMovements.referenceId, filters.referenceId));

@@ -6,6 +6,8 @@ export type StockStatus = 'OUT' | 'LOW' | 'OK';
 export interface Product {
   id: number;
   code: string;
+  /** EAN/UPC or any label scanned at the counter; unique per company when set. */
+  barcode: string | null;
   isInternalCode: boolean;
   name: string;
   description: string | null;
@@ -38,6 +40,11 @@ export interface ProductListItem extends Product {
 
 export const normalizeProductCode = (code: string): string =>
   code.replace(/\s+/g, '').toUpperCase();
+
+export const normalizeBarcode = (barcode: string | null | undefined): string | null => {
+  const value = barcode?.replace(/\s+/g, '') ?? '';
+  return value === '' ? null : value;
+};
 
 export const normalizeProductName = (name: string): string => name.replace(/\s+/g, ' ').trim();
 

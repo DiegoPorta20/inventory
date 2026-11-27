@@ -20,6 +20,7 @@ import { XLSX_CONTENT_TYPE } from '../../../shared/presentation/http.js';
 import { assertMoneyWritable } from '../../../shared/presentation/money-guard.js';
 import { ZodValidationPipe } from '../../../shared/presentation/zod-validation.pipe.js';
 import { RegisterStockMovement } from '../application/use-cases/register-stock-movement.js';
+import { TransferStock } from '../application/use-cases/transfer-stock.js';
 import {
   ExportStockMovements,
   SearchStockMovements,
@@ -28,9 +29,11 @@ import {
   exportMovementsSchema,
   listMovementsSchema,
   registerMovementSchema,
+  transferStockSchema,
   type ExportMovementsQuery,
   type ListMovementsQuery,
   type RegisterMovementBody,
+  type TransferStockBody,
 } from './stock-movements.schemas.js';
 
 @Controller('stock-movements')
@@ -39,6 +42,7 @@ export class StockMovementsController {
     private readonly searchMovements: SearchStockMovements,
     private readonly exportMovements: ExportStockMovements,
     private readonly registerMovement: RegisterStockMovement,
+    private readonly transferStock: TransferStock,
   ) {}
 
   @Get()
@@ -66,5 +70,15 @@ export class StockMovementsController {
   ) {
     assertMoneyWritable(access, { prices: [body.unitPricePen] });
     return this.registerMovement.execute(body, user.id);
+  }
+
+  @Post('transfer')
+  @RequirePermission('movements.transfer')
+  @HttpCode(201)
+  transfer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(transferStockSchema)) body: TransferStockBody,
+  ) {
+    return this.transferStock.execute(body, user.id);
   }
 }

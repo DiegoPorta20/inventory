@@ -157,7 +157,11 @@ export class ReceiveImportOrder {
 
   execute(
     id: number,
-    input: { receivedAt?: string; lines?: { itemId: number; quantityReceived: number }[] },
+    input: {
+      receivedAt?: string;
+      warehouseId?: number;
+      lines?: { itemId: number; quantityReceived: number }[];
+    },
     userId: number,
   ): Promise<ImportOrderDetail> {
     return this.uow.run(async () => {
@@ -188,6 +192,7 @@ export class ReceiveImportOrder {
           type: 'IN',
           reason: 'IMPORT_RECEIPT',
           delta: quantity,
+          warehouseId: input.warehouseId,
           referenceType: 'IMPORT_ORDER',
           referenceId: id,
           note: `Import #${order.number}`,

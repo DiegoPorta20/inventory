@@ -9,7 +9,11 @@ import {
   type PricingSettings,
   type ProductPricing,
 } from '../../../settings/domain/pricing.js';
-import type { ProductListItem } from '../../domain/product.js';
+import {
+  normalizeBarcode,
+  normalizeProductCode,
+  type ProductListItem,
+} from '../../domain/product.js';
 import {
   ProductRepository,
   type ProductDetail,
@@ -53,6 +57,24 @@ export class GetProduct {
     const product = await this.products.findDetail(id);
     if (!product) throw new NotFoundError('Product', id);
     return withPricing(product, await this.pricingSettings.execute());
+  }
+}
+
+/** Finds a product from what a scanner or the user typed: its barcode first, then its code. */
+@Injectable()
+export class LookupProduct {
+  constructor(
+    private readonly products: ProductRepository,
+    private readonly getProduct: GetProduct,
+  ) {}
+
+  async execute(scanned: string): Promise<PricedProductDetail> {
+    const barcode = normalizeBarcode(scanned);
+    const match =
+      (barcode ? await this.products.findByBarcode(barcode) : null) ??
+      (barcode ? await this.products.findByCode(normalizeProductCode(barcode)) : null);
+    if (!match) throw new NotFoundError('Product', scanned);
+    return this.getProduct.execute(match.id);
   }
 }
 

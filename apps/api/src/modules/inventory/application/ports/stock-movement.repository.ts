@@ -13,6 +13,8 @@ export interface NewStockMovement {
   reason: MovementReason;
   quantity: number;
   stockAfter: number;
+  warehouseId: number;
+  clientRequestId?: string | null;
   unitPricePen?: number | null;
   counterparty?: string | null;
   referenceType?: ReferenceType | null;
@@ -27,6 +29,7 @@ export interface MovementFilters {
   type?: MovementType;
   reason?: MovementReason;
   userId?: number;
+  warehouseId?: number;
   from?: string;
   to?: string;
   search?: string;
@@ -35,7 +38,9 @@ export interface MovementFilters {
 }
 
 export abstract class StockMovementRepository {
+  /** Throws DuplicateClientRequestError when the movement's client request id was used before. */
   abstract create(movement: NewStockMovement): Promise<StockMovement>;
+  abstract findByClientRequestId(clientRequestId: string): Promise<StockMovement | null>;
   abstract search(filters: MovementFilters, page: PageRequest): Promise<Page<StockMovementView>>;
   abstract searchAll(filters: MovementFilters, limit: number): Promise<StockMovementView[]>;
 }

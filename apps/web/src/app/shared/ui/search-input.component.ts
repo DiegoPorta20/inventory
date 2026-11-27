@@ -28,6 +28,7 @@ import { IconComponent } from './icon.component';
         [attr.aria-label]="label()"
         [value]="text()"
         (input)="onInput($any($event.target).value)"
+        (keydown.enter)="submitted.emit($any($event.target).value.trim())"
       />
       @if (text()) {
         <button
@@ -48,6 +49,8 @@ export class SearchInputComponent {
   readonly label = input('Buscar');
   readonly debounce = input(300);
   readonly search = output<string>();
+  /** Emitted immediately when the user presses Enter (a scanner ends the code with Enter). */
+  readonly submitted = output<string>();
 
   protected readonly text = signal('');
   private readonly typed$ = new Subject<string>();

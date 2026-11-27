@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ConfigModule } from './config/config.module.js';
 import { HealthController } from './health.controller.js';
 import { AccessModule } from './modules/access/access.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 import { CompanyDirectoryModule } from './modules/company-directory/company-directory.module.js';
@@ -19,6 +20,7 @@ import { ReorderModule } from './modules/reorder/reorder.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { WarehousesModule } from './modules/warehouses/warehouses.module.js';
 import { DatabaseModule } from './shared/infrastructure/database/database.module.js';
 import { SpreadsheetModule } from './shared/infrastructure/spreadsheet/spreadsheet.module.js';
 import { TenantModule } from './shared/infrastructure/tenant/tenant.module.js';
@@ -32,6 +34,7 @@ import { DomainExceptionFilter } from './shared/presentation/domain-exception.fi
     CompanyDirectoryModule,
     SpreadsheetModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
+    AuditModule,
     AuthModule,
     AccessModule,
     InternalModule,
@@ -42,6 +45,7 @@ import { DomainExceptionFilter } from './shared/presentation/domain-exception.fi
     SuppliersModule,
     EquipmentModule,
     ProductsModule,
+    WarehousesModule,
     ProductImportModule,
     InventoryModule,
     ImportsModule,

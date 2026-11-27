@@ -1,5 +1,12 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { errorMessage } from '../../core/http/api-utils';
@@ -8,6 +15,7 @@ import { DialogFrameComponent } from '../../shared/ui/dialog-frame.component';
 import { FieldComponent } from '../../shared/ui/layout.components';
 import { ToastService } from '../../shared/ui/toast.service';
 import { buildCategoryOptions } from '../products/category-options';
+import { WarehouseDirectory } from '../warehouses/warehouse.directory';
 import { CountsApi } from './counts.api';
 
 export function openNewCountDialog(dialog: Dialog) {
@@ -30,6 +38,23 @@ export function openNewCountDialog(dialog: Dialog) {
             placeholder="Ej. Conteo general octubre"
           />
         </ui-field>
+
+        @if (warehouses.canChoose()) {
+          <ui-field
+            label="Almacén"
+            for="count-warehouse"
+            hint="El conteo solo cuenta y ajusta el stock de este almacén."
+            [required]="true"
+          >
+            <select id="count-warehouse" class="input" formControlName="warehouseId">
+              @for (w of warehouses.active(); track w.id) {
+                <option [ngValue]="w.id">
+                  {{ w.name }}{{ w.isDefault ? ' (predeterminado)' : '' }}
+                </option>
+              }
+            </select>
+          </ui-field>
+        }
 
         <ui-field
           label="Categoría (opcional)"
@@ -91,8 +116,22 @@ export class NewCountDialog {
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
     categoryId: [0],
+    warehouseId: [null as number | null],
     note: [''],
   });
+
+  protected readonly warehouses = inject(WarehouseDirectory);
+
+  constructor() {
+    this.warehouses.refresh();
+    effect(() => {
+      const control = this.form.controls.warehouseId;
+      const defaultId = this.warehouses.defaultId();
+      if (this.warehouses.canChoose() && control.value === null && defaultId !== null) {
+        control.setValue(defaultId);
+      }
+    });
+  }
 
   private readonly categories = rxResource<Category[], void>({
     stream: () => this.api.categories(),
@@ -118,6 +157,7 @@ export class NewCountDialog {
       .create({
         name: value.name.trim(),
         categoryId: Number(value.categoryId) || null,
+        warehouseId: this.warehouses.canChoose() ? (value.warehouseId ?? undefined) : undefined,
         note: value.note.trim() || null,
       })
       .subscribe({

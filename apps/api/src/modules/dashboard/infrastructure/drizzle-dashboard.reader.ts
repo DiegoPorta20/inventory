@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, gte, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, lt, notInArray, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../../shared/infrastructure/database/database.service.js';
 import {
   categories,
@@ -143,6 +143,8 @@ export class DrizzleDashboardReader extends DashboardReader {
         and(
           gte(stockMovements.occurredAt, since),
           eq(stockMovements.companyId, this.tenant.companyId),
+          // A transfer only moves units between warehouses; it is not an entry or an exit.
+          notInArray(stockMovements.reason, ['TRANSFER_IN', 'TRANSFER_OUT']),
         ),
       )
       .groupBy(day)

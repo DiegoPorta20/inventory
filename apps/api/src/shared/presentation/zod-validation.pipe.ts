@@ -4,7 +4,7 @@ import { ValidationError } from '../domain/errors.js';
 
 @Injectable()
 export class ZodValidationPipe<TOutput> implements PipeTransform<unknown, TOutput> {
-  constructor(private readonly schema: ZodType<TOutput>) {}
+  constructor(readonly schema: ZodType<TOutput>) {}
 
   transform(value: unknown): TOutput {
     const result = this.schema.safeParse(value);

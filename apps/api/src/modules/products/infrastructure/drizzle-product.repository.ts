@@ -136,6 +136,15 @@ export class DrizzleProductRepository extends ProductRepository {
     return row ? toProduct(row) : null;
   }
 
+  async findByBarcode(barcode: string): Promise<Product | null> {
+    const [row] = await this.database.db
+      .select()
+      .from(products)
+      .where(and(eq(products.barcode, barcode), this.inCompany))
+      .limit(1);
+    return row ? toProduct(row) : null;
+  }
+
   async findByCodes(codes: string[]): Promise<Product[]> {
     if (codes.length === 0) return [];
     const rows = await this.database.db
@@ -255,6 +264,14 @@ export class DrizzleProductRepository extends ProductRepository {
       .where(and(eq(products.id, id), this.inCompany));
   }
 
+  async countAll(): Promise<number> {
+    const [row] = await this.database.db
+      .select({ value: count() })
+      .from(products)
+      .where(this.inCompany);
+    return Number(row?.value ?? 0);
+  }
+
   async hasHistory(id: number): Promise<boolean> {
     const [movement] = await this.database.db
       .select({ id: stockMovements.id })
@@ -300,6 +317,7 @@ export class DrizzleProductRepository extends ProductRepository {
       const term = `%${escapeLike(word)}%`;
       const match = or(
         like(products.code, term),
+        like(products.barcode, term),
         like(products.name, term),
         like(products.location, term),
       );

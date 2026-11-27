@@ -3,6 +3,7 @@ import { Role } from '../../../../shared/domain/auth.js';
 import { PasswordHasher } from '../ports/password-hasher.js';
 import { UserRepository, type UserChanges } from '../ports/user.repository.js';
 import type { User } from '../../domain/user.js';
+import { AuditTrail } from '../../../audit/application/audit-trail.js';
 import { UserLimit } from '../user-limit.js';
 import { UpdateUser } from './update-user.js';
 
@@ -49,7 +50,12 @@ const aUser = (overrides: Partial<User> = {}): User => ({
 
 describe('UpdateUser', () => {
   it('prevents users from deactivating themselves', async () => {
-    const useCase = new UpdateUser(new InMemoryUsers([aUser()]), new FakeHasher(), noLimit);
+    const useCase = new UpdateUser(
+      new InMemoryUsers([aUser()]),
+      new FakeHasher(),
+      noLimit,
+      new AuditTrail(),
+    );
     await expect(useCase.execute(1, 1, { isActive: false })).rejects.toMatchObject({
       code: 'CANNOT_MODIFY_SELF',
     });
@@ -57,7 +63,7 @@ describe('UpdateUser', () => {
 
   it('lets an admin deactivate another user and reset their password', async () => {
     const users = new InMemoryUsers([aUser(), aUser({ id: 2, email: 'b@x.com' })]);
-    const result = await new UpdateUser(users, new FakeHasher(), noLimit).execute(1, 2, {
+    const result = await new UpdateUser(users, new FakeHasher(), noLimit, new AuditTrail()).execute(1, 2, {
       isActive: false,
       password: 'newSecret1',
     });

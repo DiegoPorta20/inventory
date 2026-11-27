@@ -25,6 +25,7 @@ export interface ProductFilters {
 
 export interface ProductDraft {
   code: string;
+  barcode: string | null;
   isInternalCode: boolean;
   name: string;
   description: string | null;
@@ -65,6 +66,7 @@ export abstract class ProductRepository {
   abstract findById(id: number): Promise<Product | null>;
   abstract findByIdForUpdate(id: number): Promise<Product | null>;
   abstract findByCode(code: string): Promise<Product | null>;
+  abstract findByBarcode(barcode: string): Promise<Product | null>;
   abstract findByCodes(codes: string[]): Promise<Product[]>;
   abstract findDetail(id: number): Promise<ProductDetail | null>;
   abstract nextInternalSequence(): Promise<number>;
@@ -72,6 +74,8 @@ export abstract class ProductRepository {
   abstract update(id: number, changes: ProductChanges, equipmentIds?: number[]): Promise<Product>;
   abstract bulkUpdate(ids: number[], changes: BulkProductChanges): Promise<number>;
   abstract setStock(id: number, stock: number): Promise<void>;
+  /** Every product of the company, active or not. */
+  abstract countAll(): Promise<number>;
   abstract hasHistory(id: number): Promise<boolean>;
   abstract delete(id: number): Promise<void>;
 }

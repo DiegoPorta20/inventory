@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { COMPANY_STATUSES } from '../domain/company-profile.js';
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const companyProfileSchema = z.object({
   id: z.number().int().positive(),
@@ -23,6 +24,17 @@ export const companyProfileSchema = z.object({
     }),
     modules: z.array(z.string()),
     permissions: z.object({ PERSONAL: z.array(z.string()) }),
-    limits: z.object({ maxUsers: z.number().int().positive().nullable() }),
+    limits: z.object({
+      maxUsers: z.number().int().positive().nullable(),
+      maxProducts: z.number().int().positive().nullable().default(null),
+    }),
   }),
+  subscription: z
+    .object({
+      planName: z.string().nullable(),
+      isTrial: z.boolean(),
+      validUntil: isoDay.nullable(),
+      graceUntil: isoDay.nullable(),
+    })
+    .default({ planName: null, isTrial: false, validUntil: null, graceUntil: null }),
 });

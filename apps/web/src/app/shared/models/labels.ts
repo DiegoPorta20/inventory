@@ -50,6 +50,8 @@ export const MOVEMENT_REASON_LABELS: Record<MovementReason, string> = {
   INTERNAL_USE: 'Uso interno',
   COUNT_ADJUSTMENT: 'Ajuste por conteo',
   CORRECTION: 'Corrección',
+  TRANSFER_IN: 'Transferencia (entrada)',
+  TRANSFER_OUT: 'Transferencia (salida)',
   OTHER: 'Otro',
 };
 

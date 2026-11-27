@@ -17,6 +17,8 @@ import {
 } from '../../../shared/ui/states.components';
 import { useQueryFilters } from '../../../shared/util/query-filters';
 import { CountsApi } from '../counts.api';
+import { countWarehouseName } from '../../warehouses/warehouse-rules';
+import { WarehouseDirectory } from '../../warehouses/warehouse.directory';
 import { openNewCountDialog } from '../new-count.dialog';
 import { CanDirective } from '../../../core/config/can.directive';
 
@@ -103,6 +105,9 @@ const FILTER_DEFAULTS = { status: '', page: 1 };
                   <th scope="col">Estado</th>
                   <th scope="col">Nombre</th>
                   <th scope="col">Categoría</th>
+                  @if (warehouses.hasSeveral()) {
+                    <th scope="col">Almacén</th>
+                  }
                   <th scope="col">Progreso</th>
                   <th scope="col" class="num">Diferencias</th>
                   <th scope="col">Creado</th>
@@ -117,6 +122,11 @@ const FILTER_DEFAULTS = { status: '', page: 1 };
                     </td>
                     <td class="max-w-xs truncate font-medium text-slate-800">{{ c.name }}</td>
                     <td class="text-slate-600">{{ c.categoryName ?? 'Todas' }}</td>
+                    @if (warehouses.hasSeveral()) {
+                      <td class="whitespace-nowrap text-slate-600">
+                        {{ warehouseName(c) }}
+                      </td>
+                    }
                     <td class="min-w-[10rem]">
                       <div class="flex items-center gap-2">
                         <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
@@ -155,11 +165,20 @@ export class CountsListPage {
   private readonly api = inject(CountsApi);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
+  protected readonly warehouses = inject(WarehouseDirectory);
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly statusLabel = COUNT_STATUS_LABELS;
   protected readonly statusTone = COUNT_STATUS_TONES;
   protected readonly statusOptions = entries(COUNT_STATUS_LABELS);
+
+  constructor() {
+    this.warehouses.refresh();
+  }
+
+  protected warehouseName(count: StockCount): string {
+    return countWarehouseName(count.warehouseName, this.warehouses.defaultName());
+  }
 
   protected readonly filters = useQueryFilters(FILTER_DEFAULTS);
   protected readonly f = this.filters.value;

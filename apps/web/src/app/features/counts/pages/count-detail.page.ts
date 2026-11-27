@@ -28,6 +28,8 @@ import {
 import { ToastService } from '../../../shared/ui/toast.service';
 import { CountItemsTableComponent } from '../components/count-items-table.component';
 import { CountsApi } from '../counts.api';
+import { countWarehouseName } from '../../warehouses/warehouse-rules';
+import { WarehouseDirectory } from '../../warehouses/warehouse.directory';
 import { CanDirective } from '../../../core/config/can.directive';
 
 const PAGE_SIZE = 50;
@@ -62,10 +64,7 @@ const PAGE_SIZE = 50;
         </ui-error-state>
       </div>
     } @else if (count(); as c) {
-      <ui-page-header
-        [title]="c.name"
-        [subtitle]="c.categoryName ? 'Alcance: ' + c.categoryName : 'Alcance: todas las categorías'"
-      >
+      <ui-page-header [title]="c.name" [subtitle]="scopeText(c)">
         <a routerLink="/counts" class="btn btn-ghost btn-sm"
           ><ui-icon name="chevron-left" [size]="4" /> Conteos</a
         >
@@ -200,6 +199,7 @@ export class CountDetailPage {
   private readonly api = inject(CountsApi);
   private readonly confirmService = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly warehouses = inject(WarehouseDirectory);
 
   readonly id = input.required<string>();
   private readonly countId = computed(() => Number(this.id()));
@@ -249,6 +249,7 @@ export class CountDetailPage {
   });
 
   constructor() {
+    this.warehouses.refresh();
     effect(() => {
       if (this.countResource.hasValue()) this.localCount.set(this.countResource.value());
     });
@@ -259,6 +260,15 @@ export class CountDetailPage {
         this.total.set(page.total);
       }
     });
+  }
+
+  protected scopeText(count: StockCount): string {
+    const scope = count.categoryName
+      ? `Alcance: ${count.categoryName}`
+      : 'Alcance: todas las categorías';
+    if (!this.warehouses.hasSeveral()) return scope;
+    const warehouse = countWarehouseName(count.warehouseName, this.warehouses.defaultName());
+    return `${scope} · Almacén: ${warehouse}`;
   }
 
   protected readonly netDifference = computed(() => {

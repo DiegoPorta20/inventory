@@ -9,6 +9,7 @@ export interface MovementFilters {
   productId?: number;
   type?: string;
   reason?: string;
+  warehouseId?: number;
   from?: string;
   to?: string;
   referenceType?: string;

@@ -6,6 +6,7 @@ const HOME_PATHS: [module: string, path: string][] = [
   ['dashboard', '/dashboard'],
   ['products', '/products'],
   ['movements', '/movements'],
+  ['warehouses', '/warehouses'],
   ['counts', '/counts'],
   ['reorder', '/reorder'],
   ['imports', '/imports'],

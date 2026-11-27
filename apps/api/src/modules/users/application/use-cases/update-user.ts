@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Role } from '../../../../shared/domain/auth.js';
 import { BusinessRuleError, NotFoundError } from '../../../../shared/domain/errors.js';
+import { AuditTrail } from '../../../audit/application/audit-trail.js';
+import { diffFields } from '../../../audit/domain/audit-log.js';
 import { toPublicUser, type PublicUser } from '../../domain/user.js';
 import { PasswordHasher } from '../ports/password-hasher.js';
 import { UserRepository, type UserChanges } from '../ports/user.repository.js';
@@ -19,6 +21,7 @@ export class UpdateUser {
     private readonly users: UserRepository,
     private readonly hasher: PasswordHasher,
     private readonly limit: UserLimit,
+    private readonly audit: AuditTrail,
   ) {}
 
   async execute(actorId: number, id: number, input: UpdateUserInput): Promise<PublicUser> {
@@ -43,6 +46,17 @@ export class UpdateUser {
       isActive: input.isActive,
       passwordHash: input.password ? await this.hasher.hash(input.password) : undefined,
     };
-    return toPublicUser(await this.users.update(id, changes));
+    const updated = await this.users.update(id, changes);
+    this.audit.note({
+      entityType: 'users',
+      entityId: id,
+      summary: updated.email,
+      // The password is never recorded, only the fact that it was reset.
+      changes: {
+        ...diffFields(existing, updated, ['name', 'role', 'isActive']),
+        ...(input.password ? { password: 'reset' } : {}),
+      },
+    });
+    return toPublicUser(updated);
   }
 }

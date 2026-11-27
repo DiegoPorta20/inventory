@@ -15,7 +15,7 @@ import {
 } from 'rxjs';
 import type { User } from '../../shared/models/models';
 import { ClientConfigService } from '../config/client-config.service';
-
+import { SUSPENDED_MESSAGE, isCompanySuspended } from './company-status';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -25,7 +25,8 @@ export class AuthService {
   private readonly _user = signal<User | null>(null);
   readonly user = this._user.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
-
+  /** Why the visitor was sent to the sign-in page (e.g. the company was suspended). */
+  readonly notice = signal<string | null>(null);
   private refreshing$: Observable<User> | null = null;
 
   /** Where an unauthenticated visitor goes: their company's sign-in page when we know it. */
@@ -37,7 +38,8 @@ export class AuthService {
   async restore(): Promise<void> {
     try {
       this._user.set(await firstValueFrom(this.http.get<User>('/api/auth/me')));
-    } catch {
+    } catch (meError) {
+      if (isCompanySuspended(meError)) this.notice.set(SUSPENDED_MESSAGE);
       try {
         this._user.set(await firstValueFrom(this.refresh()));
       } catch {
@@ -55,7 +57,10 @@ export class AuthService {
   login(company: string, email: string, password: string): Observable<User> {
     return this.http.post<User>('/api/auth/login', { company, email, password }).pipe(
       switchMap((user) => from(this.config.load()).pipe(map(() => user))),
-      tap((user) => this._user.set(user)),
+      tap((user) => {
+        this._user.set(user);
+        this.notice.set(null);
+      }),
     );
   }
 
@@ -80,8 +85,9 @@ export class AuthService {
     return this.http.post<void>('/api/auth/change-password', { currentPassword, newPassword });
   }
 
-  expireSession(): void {
+  expireSession(reason?: unknown): void {
     if (!this._user()) return;
+    if (isCompanySuspended(reason)) this.notice.set(SUSPENDED_MESSAGE);
     this.clearSession();
   }
 

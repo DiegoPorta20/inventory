@@ -6,6 +6,7 @@ import {
   decimal,
   index,
   int,
+  json,
   mysqlTable,
   primaryKey,
   text,
@@ -124,12 +125,29 @@ export const settings = mysqlTable(
   (t) => [primaryKey({ columns: [t.companyId, t.key] })],
 );
 
+export const warehouses = mysqlTable(
+  'warehouses',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    companyId: companyId(),
+    name: varchar('name', { length: 120 }).notNull(),
+    code: varchar('code', { length: 20 }),
+    address: varchar('address', { length: 255 }),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('warehouses_company_name_uq').on(t.companyId, t.name)],
+);
+
 export const products = mysqlTable(
   'products',
   {
     id: int('id').autoincrement().primaryKey(),
     companyId: companyId(),
     code: varchar('code', { length: 60 }).notNull(),
+    barcode: varchar('barcode', { length: 64 }),
     isInternalCode: boolean('is_internal_code').notNull().default(false),
     name: varchar('name', { length: 255 }).notNull(),
     description: text('description'),
@@ -153,10 +171,30 @@ export const products = mysqlTable(
   },
   (t) => [
     uniqueIndex('products_company_code_uq').on(t.companyId, t.code),
+    uniqueIndex('products_company_barcode_uq').on(t.companyId, t.barcode),
     index('products_name_idx').on(t.name),
     index('products_category_idx').on(t.categoryId),
     index('products_cost_center_idx').on(t.costCenterId),
     index('products_stock_idx').on(t.stock),
+  ],
+);
+
+/** Units of a product held in one warehouse. `products.stock` is always the sum of these rows. */
+export const productStock = mysqlTable(
+  'product_stock',
+  {
+    productId: int('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    warehouseId: int('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id, { onDelete: 'restrict' }),
+    quantity: int('quantity').notNull().default(0),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.warehouseId] }),
+    index('product_stock_warehouse_idx').on(t.warehouseId),
   ],
 );
 
@@ -230,6 +268,9 @@ export const stockMovements = mysqlTable(
     reason: varchar('reason', { length: 30 }).notNull(),
     quantity: int('quantity').notNull(),
     stockAfter: int('stock_after').notNull(),
+    warehouseId: int('warehouse_id').references(() => warehouses.id, { onDelete: 'restrict' }),
+    /** Lets a client retry a write (e.g. after being offline) without registering it twice. */
+    clientRequestId: varchar('client_request_id', { length: 64 }),
     unitPricePen: money('unit_price_pen'),
     counterparty: varchar('counterparty', { length: 160 }),
     referenceType: varchar('reference_type', { length: 20 }),
@@ -245,6 +286,8 @@ export const stockMovements = mysqlTable(
     index('stock_movements_product_idx').on(t.productId, t.occurredAt),
     index('stock_movements_occurred_idx').on(t.companyId, t.occurredAt),
     index('stock_movements_reference_idx').on(t.referenceType, t.referenceId),
+    index('stock_movements_warehouse_idx').on(t.warehouseId),
+    uniqueIndex('stock_movements_company_request_uq').on(t.companyId, t.clientRequestId),
   ],
 );
 
@@ -256,6 +299,7 @@ export const stockCounts = mysqlTable(
     name: varchar('name', { length: 120 }).notNull(),
     status: varchar('status', { length: 20 }).notNull().default('OPEN'),
     categoryId: int('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    warehouseId: int('warehouse_id').references(() => warehouses.id, { onDelete: 'restrict' }),
     note: varchar('note', { length: 500 }),
     createdBy: int('created_by').references(() => users.id, { onDelete: 'set null' }),
     completedAt: datetime('completed_at', { mode: 'date', fsp: 3 }),
@@ -282,5 +326,29 @@ export const stockCountItems = mysqlTable(
   (t) => [
     uniqueIndex('stock_count_items_uq').on(t.stockCountId, t.productId),
     index('stock_count_items_product_idx').on(t.productId),
+  ],
+);
+
+/** One row per successful write request, so the owner can answer "who changed this, and when". */
+export const auditLogs = mysqlTable(
+  'audit_logs',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    companyId: companyId(),
+    /** No foreign key: the log must outlive the user it names. */
+    userId: int('user_id'),
+    userName: varchar('user_name', { length: 120 }),
+    action: varchar('action', { length: 120 }).notNull(),
+    entityType: varchar('entity_type', { length: 40 }),
+    entityId: int('entity_id'),
+    summary: varchar('summary', { length: 255 }),
+    changes: json('changes').$type<Record<string, unknown>>(),
+    ip: varchar('ip', { length: 64 }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('audit_logs_company_created_idx').on(t.companyId, t.createdAt),
+    index('audit_logs_entity_idx').on(t.companyId, t.entityType, t.entityId),
+    index('audit_logs_user_idx').on(t.companyId, t.userId),
   ],
 );

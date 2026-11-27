@@ -51,6 +51,8 @@ export interface EquipmentModel {
 export interface Product {
   id: number;
   code: string;
+  /** Scanner code, unique per company. */
+  barcode: string | null;
   isInternalCode: boolean;
   name: string;
   description: string | null;
@@ -124,6 +126,8 @@ export type MovementReason =
   | 'INTERNAL_USE'
   | 'COUNT_ADJUSTMENT'
   | 'CORRECTION'
+  | 'TRANSFER_IN'
+  | 'TRANSFER_OUT'
   | 'OTHER';
 
 export interface StockMovement {
@@ -138,11 +142,35 @@ export interface StockMovement {
   stockAfter: number;
   unitPricePen: number | null;
   counterparty: string | null;
-  referenceType: 'IMPORT_ORDER' | 'STOCK_COUNT' | null;
+  referenceType: 'IMPORT_ORDER' | 'STOCK_COUNT' | 'TRANSFER' | null;
   referenceId: number | null;
+  warehouseId: number | null;
+  warehouseName: string | null;
   note: string | null;
   userName: string | null;
   occurredAt: string;
+}
+
+export interface WarehouseSummary {
+  id: number;
+  name: string;
+  code: string | null;
+  address: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+  productCount: number;
+  units: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Units of one product held by a warehouse. */
+export interface ProductWarehouseStock {
+  warehouseId: number;
+  warehouseName: string;
+  isDefault: boolean;
+  isActive: boolean;
+  quantity: number;
 }
 
 export type ImportStatus = 'DRAFT' | 'ORDERED' | 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
@@ -196,6 +224,9 @@ export interface StockCount {
   status: StockCountStatus;
   categoryId: number | null;
   categoryName: string | null;
+  /** Null for counts made before warehouses existed (they belong to the default one). */
+  warehouseId?: number | null;
+  warehouseName?: string | null;
   note: string | null;
   completedAt: string | null;
   createdAt: string;

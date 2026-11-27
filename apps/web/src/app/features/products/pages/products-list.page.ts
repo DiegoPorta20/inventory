@@ -1,9 +1,17 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../../core/http/api-utils';
+import { productUsageLabel } from '../../../core/http/plan-limits';
 import { UNIT_LABELS } from '../../../shared/models/labels';
 import type {
   PricedProduct,
@@ -30,6 +38,7 @@ import {
   type SortDirection,
 } from '../products.api';
 import { openBulkDialog, type BulkAction } from '../components/bulk-action.dialog';
+import { findScannedProductId } from '../scan-lookup';
 import {
   ProductFiltersComponent,
   type ProductFilterValues,
@@ -58,6 +67,15 @@ const SORT_COLUMNS: ProductSortBy[] = ['code', 'name', 'stock', 'updatedAt', 'co
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header title="Productos" subtitle="Inventario, stock y clasificación.">
+      @if (usageText(); as usage) {
+        <span
+          class="badge"
+          [class]="usageNearLimit() ? 'badge-warning' : 'badge-neutral'"
+          title="Productos registrados frente al límite de tu plan"
+        >
+          {{ usage }}
+        </span>
+      }
       <a
         *appCan="['products.import', 'products.costs.view', 'products.prices.view']"
         class="btn btn-secondary"
@@ -105,6 +123,7 @@ const SORT_COLUMNS: ProductSortBy[] = ['code', 'name', 'stock', 'updatedAt', 'co
       [equipment]="equipment.value() ?? []"
       [imports]="imports.value()?.items ?? []"
       (filterChange)="onFilterChange($event)"
+      (scan)="onScan($event)"
       (clear)="filters.reset()"
     />
 
@@ -327,7 +346,7 @@ export class ProductsListPage {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly config = inject(ClientConfigService);
-
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly unitLabels = UNIT_LABELS;
 
   protected readonly filters = useQueryFilters({
@@ -395,6 +414,26 @@ export class ProductsListPage {
   protected readonly page = computed(() => this.filters.value().page);
   protected readonly pageSize = computed(() => this.filters.value().pageSize);
 
+  private readonly maxProducts = computed(() => this.config.config()?.limits?.maxProducts ?? null);
+  /** Whole-company count, since the list total depends on the filters. */
+  private readonly usage = rxResource({
+    params: () => {
+      const max = this.maxProducts();
+      return max === null ? undefined : { max, listTotal: this.total() };
+    },
+    stream: () => this.api.countAll(),
+  });
+  protected readonly usageText = computed(() => {
+    const max = this.maxProducts();
+    return max !== null && this.usage.hasValue()
+      ? productUsageLabel(this.usage.value(), max)
+      : null;
+  });
+  protected readonly usageNearLimit = computed(() => {
+    const max = this.maxProducts();
+    return max !== null && this.usage.hasValue() && this.usage.value() >= max * 0.9;
+  });
+
   protected readonly allSelected = computed(() => {
     const items = this.items();
     return items.length > 0 && items.every((product) => this.selection().has(product.id));
@@ -427,6 +466,16 @@ export class ProductsListPage {
   protected onFilterChange(change: Partial<ProductFilterValues>): void {
     this.clearSelection();
     this.filters.patch(change);
+  }
+
+  /** Scanners type the code and press Enter: open the product when the code matches exactly. */
+  protected onScan(term: string): void {
+    findScannedProductId(term, (code) => this.api.lookup(code))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        if (id !== null) void this.router.navigate(['/products', id]);
+        else this.filters.patch({ search: term });
+      });
   }
 
   protected sortBy(column: ProductSortBy): void {

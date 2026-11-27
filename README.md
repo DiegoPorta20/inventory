@@ -56,3 +56,15 @@ pnpm --filter @inventory/api test:e2e     # requiere MySQL (usa la BD inventory_
 - **Web** (`apps/web`): Angular standalone + signals, Tailwind 4, filtros sincronizados con la URL, sistema de diseño propio en `shared/ui`.
 - **Seguridad**: JWT en cookies httpOnly SameSite=Strict, scrypt, roles (`ADMIN` hoy), rate limit en login, Helmet.
 - **Trabajo con IA**: `CLAUDE.md` y `.claude/skills` describen convenciones y flujos (módulos, migraciones, UI, pruebas, git).
+
+## Operación y despliegue
+
+- **Almacenes**: cada empresa tiene un almacén "Principal" y puede crear más. El stock de un producto es la suma de sus almacenes; las transferencias registran una salida y una entrada y no cuentan como ventas ni compras en el panel. Los conteos físicos y las recepciones de importaciones se hacen sobre un almacén.
+- **Código de barras**: cada producto puede tener uno (único por empresa). `GET /api/products/lookup?code=` resuelve un código escaneado o escrito.
+- **Auditoría**: cada cambio hecho por un usuario queda registrado (quién, qué, cuándo; antes y después en precios, mínimos, IGV y usuarios). Módulo `audit`, solo administradores. Nunca se guardan contraseñas ni cuerpos de petición.
+- **Plan de la empresa**: `config_inventory` define el límite de usuarios y de productos y el vencimiento de la suscripción; este API los aplica y avisa a los administradores antes de que venza.
+- **Reintentos seguros**: los movimientos y transferencias aceptan `clientRequestId`; enviarlos dos veces registra uno solo (lo usa la app móvil sin conexión).
+- **Documentación de la API**: `/api/docs` (activa en desarrollo; en producción solo con `ENABLE_API_DOCS=true`).
+- **Logs y errores**: JSON por línea en producción (`LOG_FORMAT`), `x-request-id` en cada respuesta y reporte opcional a Sentry (`SENTRY_DSN`).
+- **Respaldos y despliegue**: ver [`docs/backups.md`](docs/backups.md) y [`docs/deployment.md`](docs/deployment.md).
+- **CI**: `.github/workflows/ci.yml` corre lint, tipos, pruebas (incluidas las e2e con MySQL) y build.

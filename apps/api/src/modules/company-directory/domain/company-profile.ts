@@ -21,7 +21,17 @@ export interface CompanyConfig {
   modules: string[];
   /** Permission codes granted to the PERSONAL role. ADMIN always gets everything enabled. */
   permissions: { PERSONAL: string[] };
-  limits: { maxUsers: number | null };
+  limits: { maxUsers: number | null; maxProducts: number | null };
+}
+
+/** What config_inventory knows about the company's plan; used to warn before service is cut. */
+export interface CompanySubscription {
+  planName: string | null;
+  isTrial: boolean;
+  /** Last day of the paid period (YYYY-MM-DD); null when it never expires. */
+  validUntil: string | null;
+  /** Last day the company can still sign in after `validUntil` (YYYY-MM-DD). */
+  graceUntil: string | null;
 }
 
 export interface CompanyProfile {
@@ -30,6 +40,7 @@ export interface CompanyProfile {
   name: string;
   status: CompanyStatus;
   config: CompanyConfig;
+  subscription: CompanySubscription;
 }
 
 export const normalizeSlug = (slug: string): string => slug.trim().toLowerCase();

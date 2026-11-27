@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import { toHttpParams } from '../../core/http/api-utils';
 import type {
   Category,
@@ -47,6 +47,8 @@ export interface ProductListFilters {
 
 export interface ProductInput {
   code?: string;
+  /** Null clears the barcode; omitted leaves it unchanged. */
+  barcode?: string | null;
   name: string;
   description: string | null;
   specification: string | null;
@@ -88,6 +90,18 @@ export class ProductsApi {
 
   get(id: number): Observable<ProductDetail> {
     return this.http.get<ProductDetail>(`${this.base}/${id}`);
+  }
+
+  /** Finds one product by barcode or code; answers 404 when there is none. */
+  lookup(code: string): Observable<Product> {
+    return this.http.get<Product>(`${this.base}/lookup`, { params: toHttpParams({ code }) });
+  }
+
+  /** Every product of the company, active or not (what the plan limit counts). */
+  countAll(): Observable<number> {
+    return this.http
+      .get<Page<Product>>(this.base, { params: toHttpParams({ pageSize: 1 }) })
+      .pipe(map((page) => page.total));
   }
 
   create(input: ProductInput): Observable<Product> {

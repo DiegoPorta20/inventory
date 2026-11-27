@@ -17,6 +17,7 @@ import { IconComponent, type IconName } from '../../shared/ui/icon.component';
 import { ToastHostComponent } from '../../shared/ui/toast-host.component';
 import { AuthService } from '../auth/auth.service';
 import { ClientConfigService } from '../config/client-config.service';
+import { SubscriptionBannerComponent } from './subscription-banner.component';
 
 interface NavItem {
   label: string;
@@ -43,6 +44,7 @@ const NAV: NavGroup[] = [
       { label: 'Categorías', path: '/categories', icon: 'layers', module: 'categories' },
       { label: 'Centros de costo', path: '/cost-centers', icon: 'tag', module: 'cost-centers' },
       { label: 'Movimientos', path: '/movements', icon: 'swap', module: 'movements' },
+      { label: 'Almacenes', path: '/warehouses', icon: 'home', module: 'warehouses' },
       { label: 'Conteos físicos', path: '/counts', icon: 'clipboard-check', module: 'counts' },
     ],
   },
@@ -60,6 +62,7 @@ const NAV: NavGroup[] = [
     items: [
       { label: 'Usuarios', path: '/users', icon: 'users', module: 'users' },
       { label: 'Configuración', path: '/settings', icon: 'wrench', module: 'settings' },
+      { label: 'Auditoría', path: '/audit', icon: 'eye', module: 'audit' },
     ],
   },
 ];
@@ -70,7 +73,14 @@ const MAGNET_Y = 0.28;
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, ToastHostComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    IconComponent,
+    ToastHostComponent,
+    SubscriptionBannerComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a
@@ -223,6 +233,8 @@ const MAGNET_Y = 0.28;
           }
         </div>
       </header>
+
+      <app-subscription-banner />
 
       <main id="main" class="mx-auto w-full max-w-[1600px] px-(--gutter) pt-2 pb-8" tabindex="-1">
         <router-outlet />

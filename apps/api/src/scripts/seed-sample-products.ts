@@ -6,7 +6,7 @@ import {
   stockMovements,
 } from '../shared/infrastructure/database/schema.js';
 import { openScriptContext } from './script-context.js';
-import { ensureEquipment, ensureTaxonomy } from './seed-data.js';
+import { ensureEquipment, ensureTaxonomy, syncWarehouses } from './seed-data.js';
 
 /**
  * Development-only: creates a small catalogue of sample spare parts so the app
@@ -184,6 +184,7 @@ try {
     console.log(`Equipment links: ${links.length}`);
     console.log(`Initial stock movements: ${movements.length}`);
   });
+  await syncWarehouses(db, company.id);
 } finally {
   await close();
 }

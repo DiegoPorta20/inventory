@@ -11,6 +11,7 @@ import {
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { SUSPENDED_MESSAGE, isCompanySuspended } from '../../core/auth/company-status';
 import { BrandingService } from '../../core/config/branding.service';
 import { ClientConfigService } from '../../core/config/client-config.service';
 import { errorMessage } from '../../core/http/api-utils';
@@ -82,13 +83,13 @@ type CompanyState = 'asking' | 'loading' | 'ready' | 'missing';
                 <a class="ml-1 text-brand-700 hover:underline" href="/login">Cambiar empresa</a>
               </p>
 
-              @if (error()) {
+              @if (shownError()) {
                 <div
                   class="mt-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
                   role="alert"
                 >
                   <ui-icon name="alert" [size]="4" />
-                  <span>{{ error() }}</span>
+                  <span>{{ shownError() }}</span>
                 </div>
               }
 
@@ -177,6 +178,7 @@ export class LoginPage {
   protected readonly companyName = signal('');
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly shownError = computed(() => this.error() ?? this.auth.notice());
 
   protected readonly appName = computed(() => this.branding.current()?.appName ?? 'Inventario');
   protected readonly tagline = computed(() => this.branding.current()?.tagline ?? '');
@@ -232,9 +234,10 @@ export class LoginPage {
   }
 
   private messageFor(error: unknown): string {
+    if (isCompanySuspended(error)) return SUSPENDED_MESSAGE;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 401) return 'Correo o contraseña incorrectos.';
-      if (error.status === 403) return 'Esta empresa está suspendida. Contacta a tu proveedor.';
+      if (error.status === 403) return SUSPENDED_MESSAGE;
       if (error.status === 503)
         return 'No se pudo verificar la empresa. Inténtalo en unos minutos.';
     }

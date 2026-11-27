@@ -1,8 +1,14 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Env } from '../config/env.js';
 import { Role } from '../shared/domain/auth.js';
 import type { Database } from '../shared/infrastructure/database/database.service.js';
-import { categories, equipmentModels, users } from '../shared/infrastructure/database/schema.js';
+import {
+  categories,
+  equipmentModels,
+  stockMovements,
+  users,
+  warehouses,
+} from '../shared/infrastructure/database/schema.js';
 import { ScryptPasswordHasher } from '../modules/users/infrastructure/scrypt-password-hasher.js';
 import { EQUIPMENT_SEEDS } from './excel/equipment-links.js';
 import { CATEGORY_TREE } from './excel/taxonomy.js';
@@ -96,4 +102,37 @@ export async function ensureAdmin(
     role: Role.ADMIN,
   });
   return 'created';
+}
+
+/**
+ * Scripts write `products.stock` and stock movements directly. This puts the units into the
+ * company's default warehouse (creating it if needed) so warehouses add up to each product's stock.
+ */
+export async function syncWarehouses(db: Database, companyId: number): Promise<void> {
+  let [warehouse] = await db
+    .select({ id: warehouses.id })
+    .from(warehouses)
+    .where(and(eq(warehouses.companyId, companyId), eq(warehouses.isDefault, true)))
+    .limit(1);
+  if (!warehouse) {
+    const [result] = await db
+      .insert(warehouses)
+      .values({ companyId, name: 'Principal', isDefault: true });
+    warehouse = { id: result.insertId };
+  }
+
+  await db
+    .update(stockMovements)
+    .set({ warehouseId: warehouse.id })
+    .where(and(eq(stockMovements.companyId, companyId), isNull(stockMovements.warehouseId)));
+
+  await db.execute(sql`
+    INSERT INTO product_stock (product_id, warehouse_id, quantity)
+    SELECT p.id, ${warehouse.id}, p.stock - COALESCE(s.total, 0)
+    FROM products p
+    LEFT JOIN (SELECT product_id, SUM(quantity) AS total FROM product_stock GROUP BY product_id) s
+      ON s.product_id = p.id
+    WHERE p.company_id = ${companyId} AND p.stock > COALESCE(s.total, 0)
+    ON DUPLICATE KEY UPDATE quantity = product_stock.quantity + VALUES(quantity)
+  `);
 }

@@ -9,6 +9,7 @@ import { FieldComponent } from '../../../shared/ui/layout.components';
 import { ToastService } from '../../../shared/ui/toast.service';
 import { ImportsApi, type ReceiveLine } from '../imports.api';
 import { DateInputComponent } from '../../../shared/ui/date-input.component';
+import { WarehouseDirectory } from '../../warehouses/warehouse.directory';
 
 export interface ReceiveDialogData {
   order: ImportOrderDetail;
@@ -49,6 +50,23 @@ export function openReceiveDialog(dialog: Dialog, data: ReceiveDialogData) {
         >
           <ui-date-input class="w-52" inputId="receive-date" [(value)]="receivedAt" />
         </ui-field>
+
+        @if (warehouses.canChoose()) {
+          <ui-field label="Almacén de destino" for="receive-warehouse" [required]="true">
+            <select
+              id="receive-warehouse"
+              class="input w-64"
+              [ngModel]="selectedWarehouseId()"
+              (ngModelChange)="warehouseId.set($event)"
+            >
+              @for (w of warehouses.active(); track w.id) {
+                <option [ngValue]="w.id">
+                  {{ w.name }}{{ w.isDefault ? ' (predeterminado)' : '' }}
+                </option>
+              }
+            </select>
+          </ui-field>
+        }
 
         <div class="table-wrap">
           <table class="data-table">
@@ -110,8 +128,14 @@ export class ReceiveImportDialog {
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly api = inject(ImportsApi);
   private readonly toast = inject(ToastService);
+  protected readonly warehouses = inject(WarehouseDirectory);
 
   protected receivedAt = '';
+  /** Null keeps the company's default warehouse. */
+  protected readonly warehouseId = signal<number | null>(null);
+  protected readonly selectedWarehouseId = computed(
+    () => this.warehouseId() ?? this.warehouses.defaultId(),
+  );
   protected readonly pending = signal(false);
   protected readonly serverError = signal<string | null>(null);
 
@@ -128,6 +152,10 @@ export class ReceiveImportDialog {
   protected readonly total = computed(() =>
     this.rows().reduce((sum, row) => sum + row.quantity, 0),
   );
+
+  constructor() {
+    this.warehouses.refresh();
+  }
 
   protected setQuantity(index: number, value: number): void {
     const next = Math.max(0, Math.floor(Number(value) || 0));
@@ -148,6 +176,9 @@ export class ReceiveImportDialog {
     this.api
       .receive(this.data.order.id, {
         receivedAt: this.receivedAt || undefined,
+        warehouseId: this.warehouses.canChoose()
+          ? (this.selectedWarehouseId() ?? undefined)
+          : undefined,
         lines,
       })
       .subscribe({

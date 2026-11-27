@@ -10,12 +10,13 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-inventory}
       TZ: UTC
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    # Only this machine can reach the database. Never publish it on 0.0.0.0 in production.
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -23,6 +24,7 @@ services:
   app:
     build: .
     container_name: inventory-app
+    restart: unless-stopped
     profiles: ["app"]
     depends_on:
       mysql:
@@ -30,12 +32,47 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: mysql://${MYSQL_USER:-inventory}:${MYSQL_PASSWORD:-inventory}@mysql:3306/${MYSQL_DATABASE:-inventory}
+      TZ: ${TZ:-America/Lima}
+      DATABASE_URL: mysql://${MYSQL_USER:-inventory}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-inventory}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      # config_inventory must be reachable from inside this container (not "localhost").
+      CONFIG_SERVICE_URL: ${CONFIG_SERVICE_URL:?set CONFIG_SERVICE_URL}
+      CONFIG_SERVICE_KEY: ${CONFIG_SERVICE_KEY:?set CONFIG_SERVICE_KEY}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
     ports:
-      - "3000:3000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+
+  # Daily compressed dumps of the database, kept for BACKUP_RETENTION_DAYS. Copy the volume
+  # off this machine too (see docs/backups.md): a backup on the same disk is not a backup.
+  backup:
+    image: mysql:8.4
+    container_name: inventory-backup
+    restart: unless-stopped
+    profiles: ["app", "backup"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-inventory}
+      MYSQL_USER: ${MYSQL_USER:-inventory}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      TZ: UTC
+    volumes:
+      - ./scripts/backup:/scripts:ro
+      - backups:/backups
+    entrypoint: ["sh", "/scripts/backup-loop.sh"]
 
 volumes:
   mysql-data:
+  backups:

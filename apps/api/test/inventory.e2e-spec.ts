@@ -31,8 +31,9 @@ const TEST_COMPANY: CompanyProfile = {
     },
     modules: [...ALL_MODULES],
     permissions: { PERSONAL: [] },
-    limits: { maxUsers: null },
+    limits: { maxUsers: null, maxProducts: null },
   },
+  subscription: { planName: null, isTrial: false, validUntil: null, graceUntil: null },
 };
 
 /** Stands in for config_inventory so the e2e suite needs no second service. */

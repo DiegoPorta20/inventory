@@ -404,7 +404,8 @@ export function planProductImport(
     planned.create = {
       draft: {
         code: code ?? formatInternalCode(nextSequence++),
-        isInternalCode: code === null,
+        barcode: null,
+      isInternalCode: code === null,
         name: name as string,
         description: null,
         specification: specification ?? null,

@@ -8,6 +8,9 @@ export interface StockCount {
   status: StockCountStatus;
   categoryId: number | null;
   categoryName: string | null;
+  /** Warehouse being counted; null in counts made before warehouses existed (the default one). */
+  warehouseId: number | null;
+  warehouseName: string | null;
   note: string | null;
   createdBy: number | null;
   completedAt: Date | null;

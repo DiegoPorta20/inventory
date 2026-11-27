@@ -9,6 +9,7 @@ import {
 export const createStockCountSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   categoryId: z.number().int().positive().nullable().optional(),
+  warehouseId: z.number().int().positive().nullable().optional(),
   note: optionalText(500),
 });
 

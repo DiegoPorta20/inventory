@@ -18,6 +18,7 @@ export interface CountItemFilters {
 export interface CreateCountBody {
   name: string;
   categoryId: number | null;
+  warehouseId?: number;
   note: string | null;
 }
 

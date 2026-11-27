@@ -43,6 +43,8 @@ export const changeStatusSchema = z.strictObject({
 
 export const receiveImportOrderSchema = z.strictObject({
   receivedAt: isoDate.optional(),
+  /** Warehouse that receives the goods; the company's default one when omitted. */
+  warehouseId: z.number().int().positive().optional(),
   lines: z
     .array(
       z.strictObject({

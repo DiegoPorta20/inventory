@@ -2,16 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { ConflictError } from '../../../../shared/domain/errors.js';
 import {
   formatInternalCode,
+  normalizeBarcode,
   normalizeProductCode,
   normalizeProductName,
   type Product,
   type UnitOfMeasure,
 } from '../../domain/product.js';
+import { AuditTrail } from '../../../audit/application/audit-trail.js';
+import { ProductLimit } from '../product-limit.js';
 import { ProductReferences } from '../product-references.js';
 import { ProductRepository } from '../ports/product.repository.js';
 
 export interface CreateProductInput {
   code?: string;
+  barcode?: string | null;
   name: string;
   description?: string | null;
   specification?: string | null;
@@ -36,9 +40,12 @@ export class CreateProduct {
   constructor(
     private readonly products: ProductRepository,
     private readonly references: ProductReferences,
+    private readonly limit: ProductLimit,
+    private readonly audit: AuditTrail,
   ) {}
 
   async execute(input: CreateProductInput): Promise<Product> {
+    await this.limit.assertCanAdd();
     await this.references.assertCategory(input.categoryId);
     await this.references.assertCostCenter(input.costCenterId);
     await this.references.assertEquipment(input.equipmentIds);
@@ -56,9 +63,15 @@ export class CreateProduct {
       throw new ConflictError(`Product code ${code} already exists`);
     }
 
-    return this.products.create(
+    const barcode = normalizeBarcode(input.barcode);
+    if (barcode && (await this.products.findByBarcode(barcode))) {
+      throw new ConflictError(`Barcode ${barcode} already belongs to another product`);
+    }
+
+    const created = await this.products.create(
       {
         code,
+        barcode,
         isInternalCode,
         name: normalizeProductName(input.name),
         description: input.description ?? null,
@@ -79,5 +92,11 @@ export class CreateProduct {
       },
       [...new Set(input.equipmentIds ?? [])],
     );
+    this.audit.note({
+      entityType: 'products',
+      entityId: created.id,
+      summary: `${created.code} · ${created.name}`,
+    });
+    return created;
   }
 }

@@ -8,10 +8,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { map, startWith } from 'rxjs';
-import { errorMessage } from '../../core/http/api-utils';
 import { PricingService } from '../../core/pricing/pricing.service';
 import {
   MANUAL_REASONS,
@@ -27,6 +26,13 @@ import { ProductPickerComponent } from '../../shared/ui/product-picker.component
 import { ToastService } from '../../shared/ui/toast.service';
 import { CanDirective } from '../../core/config/can.directive';
 import { ClientConfigService } from '../../core/config/client-config.service';
+import { WarehouseDirectory } from '../warehouses/warehouse.directory';
+import {
+  RequestIdTracker,
+  movementDelta,
+  movementErrorMessage,
+} from '../warehouses/warehouse-rules';
+import { WarehousesApi } from '../warehouses/warehouses.api';
 
 export interface RegisterMovementData {
   product?: Pick<ProductListItem, 'id' | 'code' | 'name' | 'stock' | 'unit'> &
@@ -116,6 +122,18 @@ export function openRegisterMovement(dialog: Dialog, data: RegisterMovementData 
           </div>
         </fieldset>
 
+        @if (warehouses.canChoose()) {
+          <ui-field label="Almacén" for="movement-warehouse" [required]="true">
+            <select id="movement-warehouse" class="input" formControlName="warehouseId">
+              @for (w of warehouses.active(); track w.id) {
+                <option [ngValue]="w.id">
+                  {{ w.name }}{{ w.isDefault ? ' (predeterminado)' : '' }}
+                </option>
+              }
+            </select>
+          </ui-field>
+        }
+
         <div class="grid gap-4 sm:grid-cols-2">
           <ui-field label="Motivo" for="movement-reason" [required]="true">
             <select id="movement-reason" class="input" formControlName="reason">
@@ -148,7 +166,7 @@ export function openRegisterMovement(dialog: Dialog, data: RegisterMovementData 
               resultingStock()! < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-50 text-slate-600'
             "
           >
-            Stock resultante:
+            {{ warehouses.canChoose() ? 'Stock resultante en el almacén:' : 'Stock resultante:' }}
             <strong class="tabular-nums">{{ resultingStock() | quantity }}</strong>
             @if (resultingStock()! < 0) {
               · Stock insuficiente
@@ -226,6 +244,9 @@ export class RegisterMovementDialog {
   private readonly toast = inject(ToastService);
   private readonly pricing = inject(PricingService);
   private readonly config = inject(ClientConfigService);
+  private readonly warehousesApi = inject(WarehousesApi);
+  private readonly requestId = new RequestIdTracker();
+  protected readonly warehouses = inject(WarehouseDirectory);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   protected readonly types = TYPES;
@@ -243,6 +264,7 @@ export class RegisterMovementDialog {
     type: [this.data.type ?? ('OUT' as MovementType)],
     reason: [MANUAL_REASONS[this.data.type ?? 'OUT'][0] as string, Validators.required],
     quantity: [null as number | null, [Validators.required]],
+    warehouseId: [null as number | null],
     counterparty: [''],
     unitPricePen: [null as number | null],
     note: [''],
@@ -269,6 +291,24 @@ export class RegisterMovementDialog {
 
   protected readonly reasons = computed(() => MANUAL_REASONS[this.type()]);
 
+  private readonly warehouseId = toSignal(
+    this.form.controls.warehouseId.valueChanges.pipe(
+      startWith(this.form.controls.warehouseId.value),
+    ),
+    { requireSync: true },
+  );
+
+  private readonly warehouseStock = rxResource({
+    params: () => (this.warehouses.canChoose() ? this.product()?.id : undefined),
+    stream: ({ params }) => this.warehousesApi.productStock(params),
+  });
+
+  private readonly warehouseQuantity = computed<number | null>(() => {
+    if (!this.warehouseStock.hasValue()) return null;
+    const id = this.warehouseId();
+    return this.warehouseStock.value().find((w) => w.warehouseId === id)?.quantity ?? null;
+  });
+
   protected readonly priceHint = computed<string | undefined>(() => {
     const price = Number(this.unitPrice());
     if (!this.unitPrice() || !Number.isFinite(price) || price <= 0) return undefined;
@@ -280,8 +320,9 @@ export class RegisterMovementDialog {
     const product = this.product();
     const quantity = Number(this.quantity());
     if (!product || !this.quantity() || !Number.isFinite(quantity)) return null;
-    const delta = this.type() === 'IN' ? quantity : this.type() === 'OUT' ? -quantity : quantity;
-    return product.stock + delta;
+    // With several warehouses the movement only changes the chosen one.
+    const base = this.warehouses.canChoose() ? this.warehouseQuantity() : product.stock;
+    return base === null ? null : base + movementDelta(this.type(), quantity);
   });
 
   protected readonly quantityError = computed(() => {
@@ -295,6 +336,15 @@ export class RegisterMovementDialog {
   });
 
   constructor() {
+    this.warehouses.refresh();
+
+    effect(() => {
+      const control = this.form.controls.warehouseId;
+      const defaultId = this.warehouses.defaultId();
+      if (this.warehouses.canChoose() && control.value === null && defaultId !== null) {
+        control.setValue(defaultId);
+      }
+    });
     effect(() => {
       const allowed = this.reasons();
       if (!allowed.includes(this.form.controls.reason.value as never)) {
@@ -331,6 +381,8 @@ export class RegisterMovementDialog {
         type: value.type,
         reason: value.reason,
         quantity: Number(value.quantity),
+        warehouseId: this.warehouses.canChoose() ? (value.warehouseId ?? undefined) : undefined,
+        clientRequestId: this.requestId.current,
         counterparty: value.counterparty.trim() || null,
         unitPricePen: this.config.canSeePrices() ? (value.unitPricePen ?? null) : null,
         note: value.note.trim() || null,
@@ -342,8 +394,9 @@ export class RegisterMovementDialog {
           this.ref.close(true);
         },
         error: (error: unknown) => {
+          this.requestId.failed(error);
           this.pending.set(false);
-          this.serverError.set(errorMessage(error));
+          this.serverError.set(movementErrorMessage(error, this.warehouses.canChoose()));
         },
       });
   }

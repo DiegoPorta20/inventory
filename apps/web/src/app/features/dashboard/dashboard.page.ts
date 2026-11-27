@@ -14,6 +14,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { PageHeaderComponent, StatCardComponent } from '../../shared/ui/layout.components';
 import { ErrorStateComponent } from '../../shared/ui/states.components';
 import { CanDirective } from '../../core/config/can.directive';
+import { OnboardingChecklistComponent } from './onboarding-checklist.component';
 
 const TREND_DAYS = 30;
 
@@ -29,10 +30,13 @@ const TREND_DAYS = 30;
     PageHeaderComponent,
     StatCardComponent,
     ErrorStateComponent,
+    OnboardingChecklistComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header title="Panel" subtitle="Estado actual del inventario." />
+
+    <app-onboarding-checklist />
 
     @if (summary.isLoading()) {
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">

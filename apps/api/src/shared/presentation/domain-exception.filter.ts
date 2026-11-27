@@ -5,8 +5,9 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { DomainError } from '../domain/errors.js';
+import { reportError } from '../infrastructure/monitoring/error-reporter.js';
 
 const STATUS_BY_CODE: Record<string, number> = {
   NOT_FOUND: 404,
@@ -22,7 +23,9 @@ export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    const request = http.getRequest<Request & { user?: { id: number; companyId: number } }>();
 
     if (exception instanceof DomainError) {
       const statusCode = STATUS_BY_CODE[exception.code] ?? 422;
@@ -46,6 +49,12 @@ export class DomainExceptionFilter implements ExceptionFilter {
     }
 
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+    reportError(exception, {
+      method: request.method,
+      path: request.path,
+      companyId: request.user?.companyId ?? null,
+      userId: request.user?.id ?? null,
+    });
     response.status(500).json({
       statusCode: 500,
       code: 'INTERNAL_ERROR',

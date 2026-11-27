@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { CategoriesModule } from '../categories/categories.module.js';
 import { ProductsModule } from '../products/products.module.js';
+import { WarehousesModule } from '../warehouses/warehouses.module.js';
 import { StockCountRepository } from './application/ports/stock-count.repository.js';
 import { StockMovementRepository } from './application/ports/stock-movement.repository.js';
 import { StockLedger } from './application/stock-ledger.js';
 import { RegisterStockMovement } from './application/use-cases/register-stock-movement.js';
+import { TransferStock } from './application/use-cases/transfer-stock.js';
 import {
   ExportStockMovements,
   SearchStockMovements,
@@ -25,11 +27,12 @@ import { StockCountsController } from './presentation/stock-counts.controller.js
 import { StockMovementsController } from './presentation/stock-movements.controller.js';
 
 @Module({
-  imports: [ProductsModule, CategoriesModule],
+  imports: [ProductsModule, CategoriesModule, WarehousesModule],
   controllers: [StockMovementsController, StockCountsController],
   providers: [
     StockLedger,
     RegisterStockMovement,
+    TransferStock,
     SearchStockMovements,
     ExportStockMovements,
     CreateStockCount,
